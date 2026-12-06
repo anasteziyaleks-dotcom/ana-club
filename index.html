@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="ANA CLUB — зимний клуб сообщества anawakeup. Двенадцать ивентов, достижения и капсула времени.">
+  <title>ANA CLUB — December Event 2026</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#events"><span aria-hidden="true" class="brand-mark">✦</span> ANA CLUB</a>
+      <nav class="nav" aria-label="Основная навигация">
+        <a href="#events" data-route="events"><i class="icon i-squares-four" aria-hidden="true"></i> Ивенты</a>
+        <a href="#rewards" data-route="rewards"><i class="icon i-gift" aria-hidden="true"></i> Награды</a>
+        <a href="#profile" data-route="profile"><i class="icon i-user-circle" aria-hidden="true"></i> Мой профиль</a>
+      </nav>
+      <button class="button button-outline header-auth" type="button" data-action="auth"><i class="icon i-twitch-logo" aria-hidden="true"></i><span>Войти через Twitch</span></button>
+    </div>
+  </header>
+
+  <main id="main" class="shell" tabindex="-1">
+    <section data-page="events" aria-labelledby="events-title">
+      <div class="hero">
+        <picture class="hero-art">
+          <img src="./assets/chrome-tree.webp" alt="" width="1200" height="860" fetchpriority="high">
+        </picture>
+        <div class="hero-copy">
+          <p class="season-tag"><span aria-hidden="true">✦</span> СЕЗОН 01 <span aria-hidden="true">·</span> ДЕКАБРЬ 2026</p>
+          <h1 id="events-title" lang="en">December<br><span>Event 2026</span></h1>
+          <p class="hero-description">Двенадцать зимних ивентов с сообществом <strong>anawakeup</strong>. Увидимся на стриме!</p>
+          <a class="button button-light" href="#event-list">К ивентам <i class="icon i-arrow-down" aria-hidden="true"></i></a>
+        </div>
+      </div>
+
+      <section class="glass progress-card" aria-labelledby="progress-title">
+        <div class="progress-heading">
+          <div class="progress-label"><span class="tile-icon"><i class="icon i-chart-bar" aria-hidden="true"></i></span><div><h2 id="progress-title">Прогресс сезона</h2><p>Завершённые ивенты сообщества</p></div></div>
+          <div id="progress-count" class="progress-count"></div>
+        </div>
+        <div id="progress-meter" class="progress-meter" role="progressbar" aria-labelledby="progress-title" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"></div>
+      </section>
+
+      <section id="event-list" class="section-block" aria-labelledby="calendar-title">
+        <div class="section-heading">
+          <div><h2 id="calendar-title">Ивенты декабря <span class="heading-star" aria-hidden="true">✦</span></h2><p>Ивенты проходят на стримах канала anawakeup. Выберите карточку, чтобы узнать подробности.</p></div>
+          <span class="demo-label" data-demo>Демо-данные</span>
+        </div>
+        <div class="event-grid" id="event-grid"></div>
+        <p id="events-error" class="notice" role="status" hidden></p>
+      </section>
+
+      <section class="section-block" aria-labelledby="activities-title">
+        <div class="section-heading"><div><h2 id="activities-title">Постоянные активности</h2><p>Доступны в течение сезона.</p></div></div>
+        <div id="activity-grid" class="activity-grid"></div>
+      </section>
+    </section>
+
+    <section class="secondary-page" data-page="rewards" aria-labelledby="rewards-title" hidden>
+      <div class="section-heading secondary-heading"><div><h1 id="rewards-title">Награды <span class="heading-star" aria-hidden="true">✦</span></h1><p>Личные находки и подарки декабрьского сезона.</p></div><span class="demo-label" data-demo>Демо-данные</span></div>
+      <section class="glass gift-panel" aria-labelledby="gift-title">
+        <div class="gift-visual" aria-hidden="true">
+          <img src="./assets/gift-closed.webp" width="410" height="510" alt="" id="gift-closed">
+          <img src="./assets/gift-open.webp" width="410" height="510" alt="" id="gift-open" hidden>
+        </div>
+        <div class="gift-content">
+          <p class="season-tag" id="gift-state"></p>
+          <h2 id="gift-title" lang="en">Secret Drop</h2>
+          <p id="gift-description"></p>
+          <div id="gift-actions" class="actions"></div>
+        </div>
+      </section>
+      <section class="section-block" aria-labelledby="owned-title">
+        <div class="section-heading"><div><h2 id="owned-title">Мои награды</h2><p>Подарки сезона, закреплённые за вашим Twitch-профилем.</p></div></div>
+        <div class="glass content-card" id="reward-list"></div>
+      </section>
+    </section>
+
+    <section class="secondary-page" data-page="profile" aria-labelledby="profile-title" hidden>
+      <div class="section-heading secondary-heading"><div><h1 id="profile-title">Мой профиль <span class="heading-star" aria-hidden="true">✦</span></h1><p>Ваше участие в December Event 2026.</p></div><span class="demo-label" data-demo>Демо-данные</span></div>
+      <div id="profile-content"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <a class="brand" href="#events"><span aria-hidden="true" class="brand-mark">✦</span> ANA CLUB</a>
+      <span>December Event 2026</span>
+      <a class="footer-link" href="https://www.twitch.tv/anawakeup" target="_blank" rel="noopener">anawakeup на Twitch <i class="icon i-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
+  </footer>
+
+  <dialog id="detail-dialog" class="dialog" aria-labelledby="dialog-title">
+    <form method="dialog"><button class="icon-button close-button" aria-label="Закрыть" autofocus><i class="icon i-x" aria-hidden="true"></i></button></form>
+    <div id="dialog-content"></div>
+  </dialog>
+  <noscript><p class="shell notice">Для открытия карточек и навигации включите JavaScript.</p></noscript>
+</body>
+</html>
