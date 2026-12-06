@@ -1,0 +1,4 @@
+project_id = "ana-club"
+
+[functions.twitch-eventsub]
+verify_jwt = false

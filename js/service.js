@@ -11,7 +11,7 @@ function getClient() {
 
   clientPromise ??= import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm')
     .then(({ createClient }) => createClient(config.supabaseUrl, config.supabasePublishableKey, {
-      auth: { flowType: 'pkce' },
+      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true },
     }))
     .catch((error) => {
       clientPromise = undefined;
@@ -20,51 +20,58 @@ function getClient() {
   return clientPromise;
 }
 
+export async function rpc(name, argumentsByName) {
+  const client = await getClient();
+  const { data, error } = await client.rpc(name, argumentsByName);
+  if (error) throw error;
+  return data;
+}
+
+const eventIcons = new Set(events.map(({ icon }) => icon));
+
 export async function listEvents() {
   if (isDemo) return events;
 
-  const client = await getClient();
-  const { data, error } = await client.from('season_events')
-    .select('event_id, status, unlocked')
-    .eq('season_id', 'december-2026');
-  if (error) throw error;
-
-  const states = new Map(data.map((event) => [event.event_id, event]));
-  return events.map((event) => {
-    const state = states.get(event.id);
-    const locked = Boolean(event.locked && !state?.unlocked);
-    return {
-      ...event,
-      locked,
-      status: !locked && ['planned', 'live', 'done'].includes(state?.status) ? state.status : 'planned',
-    };
-  });
+  const rows = await rpc('ana_events');
+  return rows.map((event) => ({
+    id: event.event_id,
+    title: event.title,
+    summary: event.summary,
+    details: event.details,
+    icon: eventIcons.has(event.icon) ? event.icon : 'sparkle',
+    status: event.status,
+    locked: !event.unlocked,
+  }));
 }
 
 export async function getSessionProfile() {
   if (isDemo) return null;
-
   const client = await getClient();
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
-  if (!data.session) return null;
-
-  const metadata = data.session.user.user_metadata;
-  const avatar = typeof metadata.avatar_url === 'string' && metadata.avatar_url.startsWith('https://')
-    ? metadata.avatar_url : '';
-
-  return { name: metadata.preferred_username || metadata.user_name || metadata.name || 'Зритель Twitch', avatar };
+  return data.session ? rpc('ana_register') : null;
 }
 
-export async function signIn() {
+export async function watchSignOut(callback) {
+  const client = await getClient();
+  client.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') callback();
+  });
+}
+
+export async function signIn(destination = 'profile') {
   const client = await getClient();
   const redirectTo = new URL('./', window.location.href).href;
+  sessionStorage.setItem('ana-oauth-destination', destination);
   const { error } = await client.auth.signInWithOAuth({ provider: 'twitch', options: { redirectTo } });
-  if (error) throw error;
+  if (error) {
+    sessionStorage.removeItem('ana-oauth-destination');
+    throw error;
+  }
 }
 
 export async function signOut() {
   const client = await getClient();
-  const { error } = await client.auth.signOut();
+  const { error } = await client.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }

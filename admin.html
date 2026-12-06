@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="robots" content="noindex">
+  <title>Admin Panel — ANA CLUB</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./admin.css">
+  <script type="module" src="./js/admin.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell admin-header">
+      <a class="brand" href="./"><span aria-hidden="true" class="brand-mark">✦</span> ANA CLUB</a>
+      <a class="button button-outline" href="./#profile">Мой профиль</a>
+    </div>
+  </header>
+  <main class="shell secondary-page">
+    <div class="section-heading secondary-heading"><div><h1 lang="en">Admin Panel <span class="heading-star" aria-hidden="true">✦</span></h1><p>Управление сезоном December Event 2026</p></div></div>
+    <div id="admin-access" class="glass content-card" role="status">Проверяем доступ…</div>
+    <section id="admin-panel" aria-label="Управление сезоном" hidden>
+      <nav id="admin-nav" class="nav admin-nav" aria-label="Разделы администрирования">
+        <a href="#events">Ивенты</a>
+        <a href="#viewers">Зрители</a>
+        <a href="#drop">Secret Drop</a>
+        <a href="#codes">Промокоды</a>
+        <a href="#rewards">Награды</a>
+        <a href="#capsule">Капсула времени</a>
+      </nav>
+      <p id="admin-feedback" class="notice personal-feedback" role="status"></p>
+      <div id="admin-content" aria-live="polite"></div>
+    </section>
+    <noscript><p class="notice">Для работы панели включите JavaScript.</p></noscript>
+  </main>
+</body>
+</html>

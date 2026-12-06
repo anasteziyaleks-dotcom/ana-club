@@ -191,7 +191,7 @@ main { flex: 1; }
 .progress-count strong { font-size: 31px; color: #f5f4f7; }
 .progress-meter {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(var(--progress-segments, 12), 1fr);
   gap: 5px;
   margin-top: 14px;
 }
@@ -461,3 +461,11 @@ textarea { resize: vertical; }
 .i-user-circle::before { content: "\e4c4"; }
 .i-users-three::before { content: "\e68e"; }
 .i-x::before { content: "\e4f6"; }
+
+.personal-feedback:empty { display: none; }
+.personal-feedback { margin-top: 14px; }
+.personal-codes { overflow-wrap: anywhere; }
+.personal-codes li + li { margin-top: 12px; }
+.personal-codes code { display: block; color: var(--text); }
+.capsule-letter { white-space: pre-wrap; overflow-wrap: anywhere; }
+.event-title, .event-description, .dialog h2, .gift-content p, .profile-grid li { overflow-wrap: anywhere; }

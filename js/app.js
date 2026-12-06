@@ -1,10 +1,16 @@
 import { activities, demoProfile, events, statuses } from './data.js';
-import { getSessionProfile, isDemo, listEvents, signIn, signOut } from './service.js';
+import { getSessionProfile, isDemo, listEvents, rpc, signIn, signOut, watchSignOut } from './service.js';
+import { codeStatus, escapeHtml, formatDate } from './text.js';
 
 const dialog = document.querySelector('#detail-dialog');
 const dialogContent = document.querySelector('#dialog-content');
 let seasonEvents = isDemo ? events : [];
 let user = null;
+let account = null;
+let authPending = false;
+let eventsPending = false;
+let accountPending = null;
+let accountError = false;
 let demoActive = false;
 let giftOpen = false;
 let capsuleDraft = '';
@@ -16,12 +22,6 @@ const icon = (name) => `<i class="icon i-${name}" aria-hidden="true"></i>`;
 const button = (action, label, style = 'outline') =>
   `<button type="button" class="button button-${style}" data-action="${action}">${label}</button>`;
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]);
-}
-
 function badge(event) {
   return event.locked
     ? '<span class="status status-locked">' + icon('lock-simple') + ' Закрыт</span>'
@@ -30,22 +30,27 @@ function badge(event) {
 
 function renderEvents() {
   document.querySelector('#event-grid').innerHTML = seasonEvents.map((event) => `
-    <button class="event-card glass${event.locked ? ' event-locked' : ''}" type="button" data-event="${event.id}">
+    <button class="event-card glass${event.locked ? ' event-locked' : ''}" type="button" data-event="${escapeHtml(event.id)}">
       <span class="event-card-top"><span class="tile-icon">${icon(event.icon)}</span>${badge(event)}</span>
-      <span class="event-title"${event.id === 'wordtron' ? '' : ' lang="en"'}>${event.title}</span>
-      <span class="event-description">${event.summary}</span>
+      <span class="event-title"${/[А-Яа-яЁё]/.test(event.title) ? '' : ' lang="en"'}>${escapeHtml(event.title)}</span>
+      <span class="event-description">${escapeHtml(event.summary)}</span>
       <span class="card-arrow">${icon('arrow-up-right')}</span>
     </button>
   `).join('');
 
-  const total = events.length;
+  const total = seasonEvents.length;
   const done = seasonEvents.filter((event) => event.status === 'done').length;
   document.querySelector('#progress-count').innerHTML = `<strong>${done}</strong><span> / ${total}</span>`;
   const meter = document.querySelector('#progress-meter');
+  meter.hidden = total === 0;
+  meter.setAttribute('aria-valuemax', total);
   meter.setAttribute('aria-valuenow', done);
   meter.setAttribute('aria-valuetext', `${done} из ${total} завершено`);
-  meter.innerHTML = Array.from({ length: total }, (_, index) =>
-    `<span class="${index < done ? 'filled' : ''}" aria-hidden="true"></span>`).join('');
+  const segments = Math.min(total, 24);
+  const filled = Math.floor(done * segments / (total || 1));
+  meter.style.setProperty('--progress-segments', segments || 1);
+  meter.innerHTML = Array.from({ length: segments }, (_, index) =>
+    `<span class="${index < filled ? 'filled' : ''}" aria-hidden="true"></span>`).join('');
 }
 
 function renderActivities() {
@@ -59,7 +64,52 @@ function renderActivities() {
   }).join('');
 }
 
+function renderPersonalRewards() {
+  const gift = account?.gift;
+  document.querySelector('#gift-open').hidden = !gift?.opened;
+  document.querySelector('#gift-closed').hidden = Boolean(gift?.opened);
+  document.querySelector('#gift-state').textContent = gift?.opened ? 'ПОДАРОК ОТКРЫТ' : 'ПОДАРОК ЗАКРЫТ';
+  document.querySelector('#gift-description').textContent = gift?.opened
+    ? `Ваша награда: ${gift.title}. Промокод доступен в профиле.`
+    : gift ? 'Вам выпал Secret Drop. Откройте подарок, чтобы увидеть награду и личный промокод.'
+      : 'Персональный подарок для активного зрителя. Победитель сможет открыть его здесь.';
+  document.querySelector('#gift-actions').innerHTML = gift && !gift.opened
+    ? button('open-gift', 'Открыть подарок', 'light') : '';
+  const rewards = account?.codes.filter(({ status }) => ['activated', 'fulfilled'].includes(status)) ?? [];
+  document.querySelector('#reward-list').innerHTML = user
+    ? (accountError ? '<p>Не удалось обновить награды.</p>' + button('refresh-account', 'Повторить')
+      : rewardTitles(rewards))
+    : `<p>Войдите через Twitch, чтобы посмотреть личные награды.</p>${button('auth', 'Войти через Twitch')}`;
+}
+
+function rewardTitles(rows) {
+  return rows.length ? `<ul>${rows.map((row) => `<li>${escapeHtml(row.title)} · ${codeStatus[row.status]}</li>`).join('')}</ul>`
+    : '<p>Пока пусто.</p>';
+}
+
+function renderCodes() {
+  if (!account?.codes.length) return '<p>Промокодов пока нет.</p>';
+  return `<ul class="personal-codes">${account.codes.map((entry) => `
+    <li><strong>${escapeHtml(entry.title)}</strong> · ${codeStatus[entry.status]}
+      ${entry.source === 'manual' ? '' : `<code>${escapeHtml(entry.code)}</code>`}
+      ${entry.status === 'available' ? `<button class="button button-outline" type="button"
+        data-action="redeem" data-code="${escapeHtml(entry.code)}">Активировать</button>` : ''}
+    </li>`).join('')}</ul>`;
+}
+
+function liveCapsuleStatus() {
+  const capsule = account?.capsule;
+  if (!capsule) return 'Статус капсулы обновляется.';
+  if (capsule.message) return 'Ваше письмо доступно для чтения.';
+  if (capsule.saved) return 'Ваше письмо сохранено.';
+  return capsule.accepting ? 'Приём посланий открыт.' : 'Приём посланий закрыт.';
+}
+
 function renderRewards() {
+  if (!isDemo) {
+    renderPersonalRewards();
+    return;
+  }
   document.querySelector('#gift-open').hidden = !giftOpen;
   document.querySelector('#gift-closed').hidden = giftOpen;
   document.querySelector('#gift-state').textContent = giftOpen ? 'ОТКРЫТ · ДЕМО' : 'ПОДАРОК ЗАКРЫТ';
@@ -90,38 +140,56 @@ function renderProfile() {
   const avatar = profile.avatar
     ? `<img src="${escapeHtml(profile.avatar)}" alt="" width="60" height="60" referrerpolicy="no-referrer">`
     : icon('user-circle');
-  const achievements = profile.achievements?.map((entry) => `<li>${escapeHtml(entry)}</li>`).join('');
+  const achievements = (demoActive ? profile.achievements : account?.achievements)?.map((entry) => `<li>${escapeHtml(entry)}</li>`).join('');
   const capsuleStatus = demoActive
     ? (capsuleDraft ? 'Демо-черновик сохранён до закрытия страницы.' : 'Демо-черновик пока пуст.')
-    : 'Хранилище капсулы ещё не подключено.';
+    : liveCapsuleStatus();
 
   target.innerHTML = `<section class="glass profile-card">
       <span class="profile-avatar">${avatar}</span>
-      <div><h2>${escapeHtml(profile.name)}</h2><p>${demoActive ? 'Демонстрационный профиль' : 'Профиль Twitch'}</p></div>
+      <div><h2>${escapeHtml(profile.name)}</h2><p>${demoActive ? 'Демонстрационный профиль' : `Twitch ID: ${escapeHtml(profile.twitch_id)}`}</p>
+        ${profile.admin ? '<a class="text-link" href="./admin.html">Admin Panel</a>' : ''}</div>
       ${button(demoActive ? 'demo-profile' : 'auth', demoActive ? 'Закрыть демо-профиль' : 'Выйти')}
     </section>
+    ${accountError ? `<p class="notice">Не удалось обновить личные данные. ${button('refresh-account', 'Повторить')}</p>` : ''}
     <div class="profile-grid">
-      <section class="glass content-card"><h2>${icon('broadcast')} Посещённые стримы</h2><p>${demoActive ? `<strong class="metric">${profile.visits}</strong>` : 'Данные о посещениях ещё не подключены.'}</p></section>
-      <section class="glass content-card"><h2>${icon('trophy')} Достижения</h2>${achievements ? `<ul>${achievements}</ul>` : '<p>Данные о достижениях ещё не подключены.</p>'}</section>
-      <section class="glass content-card"><h2>${icon('gift')} Полученные награды</h2><p>${demoActive ? 'Пока пусто.' : 'Хранилище наград ещё не подключено.'}</p><a class="text-link" href="#rewards">Перейти к наградам ${icon('arrow-up-right')}</a></section>
-      <section class="glass content-card"><h2>${icon('ticket')} История промокодов</h2><p>${demoActive ? 'Промокодов пока нет.' : 'История промокодов ещё не подключена.'}</p></section>
+      <section class="glass content-card"><h2>${icon('broadcast')} Посещённые стримы</h2><p>${demoActive || account ? `<strong class="metric">${demoActive ? profile.visits : account.visits}</strong>` : 'Загрузка…'}</p></section>
+      <section class="glass content-card"><h2>${icon('trophy')} Достижения</h2>${achievements ? `<ul>${achievements}</ul>` : '<p>Пока пусто.</p>'}</section>
+      <section class="glass content-card"><h2>${icon('gift')} Полученные награды</h2>${rewardTitles(account?.codes.filter(({ status }) => ['activated', 'fulfilled'].includes(status)) ?? [])}<a class="text-link" href="#rewards">${account?.gift && !account.gift.opened ? 'Открыть полученный Secret Drop' : 'Перейти к наградам'} ${icon('arrow-up-right')}</a></section>
+      <section class="glass content-card"><h2>${icon('ticket')} История промокодов</h2>${renderCodes()}</section>
       <section class="glass content-card capsule-card"><h2>${icon('hourglass')} Капсула времени</h2><p id="capsule-status">${capsuleStatus}</p>${button('capsule', 'Открыть Time Capsule')}</section>
     </div>`;
 }
 
 function showDialog(title, content, iconName) {
   dialogContent.innerHTML = `<span class="tile-icon dialog-icon">${icon(iconName)}</span>
-    <h2 id="dialog-title">${title}</h2>${content}`;
+    <h2 id="dialog-title">${escapeHtml(title)}</h2>${content}`;
   if (dialog.open) dialog.querySelector('.close-button').focus();
   else dialog.showModal();
 }
 
 function showCapsule() {
   const intro = '<p>Письмо себе или сообществу на декабрь 2027 года.</p>';
+  if (!isDemo) {
+    if (!user) {
+      showDialog('Time Capsule', intro + '<p>Войдите через Twitch, чтобы оставить письмо.</p>' + button('auth', 'Войти через Twitch', 'light'), 'hourglass');
+      return;
+    }
+    const capsule = account?.capsule;
+    const opening = capsule ? `<p>Открытие: ${formatDate(capsule.opens_at)} (UTC+5).</p>` : '';
+    const letter = capsule?.message ? `<p class="capsule-letter">${escapeHtml(capsule.message)}</p>` : '';
+    const form = capsule?.accepting ? `<form id="capsule-form">
+      <label for="capsule-message">${capsule.saved ? 'Заменить письмо' : 'Ваше письмо'}</label>
+      <textarea id="capsule-message" name="message" maxlength="1000" rows="5" required></textarea>
+      <p class="fine-print">Письмо доступно только вам после открытия капсулы.</p>
+      <button class="button button-light" type="submit">Сохранить письмо</button>
+      <p id="capsule-result" class="inline-result" role="status"></p>
+    </form>` : '';
+    showDialog('Time Capsule', intro + opening + `<p>${liveCapsuleStatus()}</p>` + letter + form, 'hourglass');
+    return;
+  }
   if (!demoActive) {
-    showDialog('Time Capsule', intro + (isDemo
-      ? '<p>Письмо можно опробовать в демо-профиле. Черновик доступен до закрытия или перезагрузки страницы.</p>' + button('go-demo-profile', 'Открыть демо-профиль', 'light')
-      : '<p>Приём писем начнётся после подключения серверного хранилища капсулы.</p>'), 'hourglass');
+    showDialog('Time Capsule', intro + '<p>Письмо можно опробовать в демо-профиле. Черновик доступен до закрытия или перезагрузки страницы.</p>' + button('go-demo-profile', 'Открыть демо-профиль', 'light'), 'hourglass');
     return;
   }
 
@@ -180,6 +248,7 @@ function updateRoute() {
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
+  if (previousPage !== page && user && page !== 'events') refreshAccount();
   previousPage = page;
 }
 
@@ -190,22 +259,25 @@ async function handleAuth() {
     return;
   }
 
+  if (authPending) return;
+  authPending = true;
   try {
     if (user) {
       await signOut();
-      user = null;
-      renderAccount();
+      clearAccount();
       document.querySelector('.header-auth').focus();
     } else {
       await signIn();
     }
   } catch {
     showDialog('Вход через Twitch', '<p>Не удалось завершить запрос к Supabase. Попробуйте ещё раз.</p>', 'twitch-logo');
+  } finally {
+    authPending = false;
   }
 }
 
 function renderAccount() {
-  document.querySelector('.header-auth span').textContent = user ? 'Выйти из Twitch' : 'Войти через Twitch';
+  document.querySelector('.header-auth span').textContent = user ? 'Выйти из ANA CLUB' : 'Войти через Twitch';
   renderProfile();
   renderRewards();
 }
@@ -216,10 +288,11 @@ document.addEventListener('click', (event) => {
 
   if (control.dataset.event) {
     const selected = seasonEvents.find((entry) => entry.id === control.dataset.event);
+    if (!selected) return;
     const next = selected.locked ? ''
       : selected.id === 'time-capsule' ? button('capsule', 'Перейти к капсуле', 'light')
         : '<a class="button button-light" href="https://www.twitch.tv/anawakeup" target="_blank" rel="noopener">Канал на Twitch ' + icon('arrow-up-right') + '</a>';
-    showDialog(selected.title, badge(selected) + `<p>${selected.details}</p>` + next, selected.icon);
+    showDialog(selected.title, badge(selected) + `<p>${escapeHtml(selected.details)}</p>` + next, selected.icon);
   }
 
   if (control.dataset.activity) showActivity(control.dataset.activity);
@@ -227,6 +300,15 @@ document.addEventListener('click', (event) => {
   switch (control.dataset.action) {
     case 'auth':
       handleAuth();
+      break;
+    case 'open-gift':
+      changeAccount(control, 'ana_open_gift', undefined, 'Подарок открыт.', '#gift-title');
+      break;
+    case 'redeem':
+      changeAccount(control, 'ana_redeem', { p_code: control.dataset.code }, 'Промокод активирован.', '#profile-title');
+      break;
+    case 'refresh-account':
+      refreshAccount();
       break;
     case 'toggle-gift':
       giftOpen = !giftOpen;
@@ -252,7 +334,7 @@ document.addEventListener('click', (event) => {
   }
 });
 
-dialog.addEventListener('submit', (event) => {
+dialog.addEventListener('submit', async (event) => {
   if (event.target.id === 'capsule-form') {
     event.preventDefault();
     const message = event.target.elements.message;
@@ -260,6 +342,25 @@ dialog.addEventListener('submit', (event) => {
     if (!entry) {
       message.setCustomValidity('Напишите хотя бы несколько слов.');
       message.reportValidity();
+      return;
+    }
+    if (!isDemo) {
+      const form = event.target;
+      const submit = form.querySelector('[type="submit"]');
+      const result = form.querySelector('#capsule-result');
+      submit.disabled = true;
+      try {
+        const capsule = await rpc('ana_save_capsule', { p_message: entry });
+        if (!user || !form.isConnected) return;
+        if (account) account.capsule = capsule;
+        document.querySelector('#capsule-status').textContent = liveCapsuleStatus();
+        form.reset();
+        result.textContent = 'Письмо сохранено.';
+      } catch (error) {
+        result.textContent = error.message || 'Не удалось сохранить письмо.';
+      } finally {
+        submit.disabled = false;
+      }
       return;
     }
     capsuleDraft = entry;
@@ -285,20 +386,116 @@ renderActivities();
 renderAccount();
 updateRoute();
 
-if (!isDemo) {
-  listEvents().then((result) => {
-    seasonEvents = result;
-    renderEvents();
-  }).catch(() => {
-    const message = document.querySelector('#events-error');
-    message.textContent = 'Не удалось загрузить ивенты сезона. Проверьте подключение Supabase и обновите страницу.';
-    message.hidden = false;
-  });
+function clearAccount() {
+  user = null;
+  account = null;
+  accountError = false;
+  if (dialog.open) dialog.close();
+  document.querySelector('#personal-feedback').textContent = '';
+  renderAccount();
+}
 
-  getSessionProfile().then((profile) => {
-    user = profile;
+async function refreshEvents() {
+  if (eventsPending) return;
+  eventsPending = true;
+  const message = document.querySelector('#events-error');
+  try {
+    const result = await listEvents();
+    if (JSON.stringify(result) !== JSON.stringify(seasonEvents)) {
+      const active = document.activeElement?.dataset.event;
+      seasonEvents = result;
+      renderEvents();
+      if (active) document.querySelector(`[data-event="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    }
+    message.hidden = true;
+  } catch {
+    message.textContent = 'Не удалось обновить ивенты сезона. Попробуйте перезагрузить страницу.';
+    message.hidden = false;
+  } finally {
+    eventsPending = false;
+  }
+}
+
+function refreshAccount() {
+  if (!user) return Promise.resolve();
+  if (accountPending) return accountPending;
+  const activeUser = user;
+  accountPending = (async () => {
+    try {
+      const result = await rpc('ana_account');
+      if (user !== activeUser) return;
+      const changed = accountError || JSON.stringify(account) !== JSON.stringify(result);
+      account = result;
+      accountError = false;
+      if (changed) renderAccount();
+    } catch {
+      if (user !== activeUser) return;
+      accountError = true;
+      renderAccount();
+    } finally {
+      accountPending = null;
+    }
+  })();
+  return accountPending;
+}
+
+async function changeAccount(control, name, args, success, heading) {
+  control.disabled = true;
+  const message = document.querySelector('#personal-feedback');
+  message.textContent = '';
+  try {
+    await rpc(name, args);
+    if (accountPending) await accountPending;
+    await refreshAccount();
+    message.textContent = success;
+    const target = document.querySelector(heading);
+    if (target && !target.closest('[hidden]')) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    message.textContent = error.message || 'Не удалось сохранить изменения.';
+  } finally {
+    control.disabled = false;
+  }
+}
+
+async function initializeSession() {
+  authPending = true;
+  try {
+    user = await getSessionProfile();
+    await watchSignOut(clearAccount);
+    const destination = sessionStorage.getItem('ana-oauth-destination');
+    sessionStorage.removeItem('ana-oauth-destination');
+    if (user && destination === 'admin' && user.admin) {
+      location.replace('./admin.html');
+      return;
+    }
+    if (user && destination) location.hash = 'profile';
     renderAccount();
-  }).catch(() => {
-    document.querySelector('.header-auth').title = 'Не удалось проверить сессию Supabase.';
+    await refreshAccount();
+    const callbackError = new URLSearchParams(location.search).has('error') ||
+      new URLSearchParams(location.hash.slice(1)).has('error');
+    if (!user && callbackError) throw new Error('OAuth callback');
+  } catch {
+    document.querySelector('#personal-feedback').textContent =
+      'Не удалось подключить вход через Twitch. Проверьте настройки Supabase или попробуйте войти снова.';
+  } finally {
+    authPending = false;
+  }
+}
+
+if (!isDemo) {
+  refreshEvents();
+  initializeSession();
+  setInterval(() => {
+    if (document.hidden) return;
+    refreshEvents();
+    if (previousPage !== 'events' && !dialog.open) refreshAccount();
+  }, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    refreshEvents();
+    if (previousPage !== 'events') refreshAccount();
   });
 }
