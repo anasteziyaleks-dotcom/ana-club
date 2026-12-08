@@ -1,6 +1,10 @@
 import { activities, demoProfile, events, statuses } from './data.js';
 import { getSessionProfile, isDemo, listEvents, rpc, signIn, signOut, watchSignOut } from './service.js';
+import { renderStarfield } from './starfield.js';
 import { codeStatus, escapeHtml, formatDate } from './text.js';
+
+renderStarfield(document.querySelector('#page-stars'), 12, 7, 12677);
+renderStarfield(document.querySelector('#hero-stars'), 9, 5, 86029);
 
 const dialog = document.querySelector('#detail-dialog');
 const dialogContent = document.querySelector('#dialog-content');
@@ -30,7 +34,7 @@ function badge(event) {
 
 function renderEvents() {
   document.querySelector('#event-grid').innerHTML = seasonEvents.map((event) => `
-    <button class="event-card glass${event.locked ? ' event-locked' : ''}" type="button" data-event="${escapeHtml(event.id)}">
+    <button class="event-card glass${event.locked ? ' event-locked' : ''}" type="button" data-event="${escapeHtml(event.id)}" data-status="${escapeHtml(event.status)}">
       <span class="event-card-top"><span class="tile-icon">${icon(event.icon)}</span>${badge(event)}</span>
       <span class="event-title"${/[А-Яа-яЁё]/.test(event.title) ? '' : ' lang="en"'}>${escapeHtml(event.title)}</span>
       <span class="event-description">${escapeHtml(event.summary)}</span>
