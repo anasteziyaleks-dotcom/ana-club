@@ -15,9 +15,9 @@ export function renderStarfield(container, columns, rows, seed) {
       star.style.left = `${(column + .12 + random() * .76) / columns * 100}%`;
       star.style.top = `${(row + .12 + random() * .76) / rows * 100}%`;
       star.style.color = colors[Math.floor(random() * colors.length)];
-      star.style.setProperty('--star-size', `${(sparkle ? 4.5 + random() * 3.5 : 1.25 + random() * 1.4).toFixed(2)}px`);
-      star.style.setProperty('--star-opacity', (.42 + random() * .38).toFixed(2));
-      star.style.setProperty('--star-duration', `${(4.8 + random() * 4.2).toFixed(2)}s`);
+      star.style.setProperty('--star-size', `${(sparkle ? 9 + random() * 5 : 1.25 + random() * 1.4).toFixed(2)}px`);
+      star.style.setProperty('--star-opacity', (sparkle ? .86 + random() * .14 : .42 + random() * .38).toFixed(2));
+      star.style.setProperty('--star-duration', `${(sparkle ? 3.4 + random() * 2.6 : 4.8 + random() * 4.2).toFixed(2)}s`);
       star.style.setProperty('--star-delay', `-${(random() * 9).toFixed(2)}s`);
       stars.append(star);
     }
