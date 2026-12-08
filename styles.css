@@ -52,9 +52,41 @@ body {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
 }
 .page-starfield { position: fixed; }
+.starfield::before {
+  --flight-distance: clamp(120px, 32vw, 430px);
+  content: '';
+  position: absolute;
+  top: 12%;
+  left: 39%;
+  width: clamp(46px, 8vw, 92px);
+  height: 8px;
+  background:
+    radial-gradient(circle at calc(100% - 4px) 50%, #fff 0 1.2px, #e5ddff 1.5px, transparent 4px),
+    linear-gradient(90deg, transparent, #a9c7ff77 65%, #eee8ff) center / calc(100% - 4px) 1px no-repeat;
+  opacity: 0;
+  transform-origin: right center;
+  animation: star-flight 16s linear 2.4s infinite;
+}
+.page-starfield::before {
+  --flight-distance: clamp(90px, 25vw, 325px);
+  top: 32%;
+  left: 75%;
+  animation-duration: 23s;
+  animation-delay: 8s;
+}
+@keyframes star-flight {
+  0% { opacity: 0; transform: translate(-100%, -50%) rotate(24deg); }
+  1.2% { opacity: .94; }
+  4.7% { opacity: .72; }
+  8%, 100% {
+    opacity: 0;
+    transform: translate(calc(-100% + var(--flight-distance)), calc(-50% + var(--flight-distance) * .445)) rotate(24deg);
+  }
+}
 .starfield-star {
   position: absolute;
   width: var(--star-size);
@@ -440,6 +472,7 @@ textarea { resize: vertical; }
 
 @media (max-width: 700px) {
   .starfield-star:not(.starfield-sparkle):nth-child(3n) { display: none; }
+  .hero .starfield::before { top: 62%; left: 17%; }
   .shell { width: calc(100% - 30px); }
   .header-inner { grid-template-columns: 1fr 1fr; gap: 8px; padding-block: 10px 8px; }
   .nav { grid-column: 1 / -1; grid-row: 2; }
@@ -481,7 +514,7 @@ textarea { resize: vertical; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .starfield-star { animation: none; }
+  .starfield-star, .starfield::before { animation: none; }
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 
